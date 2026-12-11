@@ -122,6 +122,9 @@ else may have drifted too.
 6. Host/stack config persists to `~/.config/dockman/hosts.json` (or the
    platform equivalent) — no secrets stored, since auth lives entirely in
    your existing SSH setup.
+   If saving fails, dockman keeps the last saved configuration. Container scans
+   add newly discovered stacks while preserving changes made during the scan.
+   Results are discarded if the host was removed or replaced.
 
 ## Caveats
 

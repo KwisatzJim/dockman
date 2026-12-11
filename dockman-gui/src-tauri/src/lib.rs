@@ -52,20 +52,13 @@ async fn scan_host_containers(
     ctx: State<'_, AppContext>,
     host_id: String,
 ) -> Result<Vec<ComposeDir>, String> {
-    let mut host = ctx.hosts.get(&host_id).ok_or("unknown host")?;
+    let (host, instance) = ctx.hosts.scan_target(&host_id).ok_or("unknown host")?;
     let found = ssh_runner::discover_compose_dirs(&host)
         .await
         .map_err(|e| e.to_string())?;
-    for dir in &found {
-        if !host
-            .compose_dirs
-            .iter()
-            .any(|existing| existing.id == dir.id)
-        {
-            host.compose_dirs.push(dir.clone());
-        }
-    }
-    ctx.hosts.upsert(host).map_err(|e| e.to_string())?;
+    ctx.hosts
+        .merge_discovery(&host, instance, &found)
+        .map_err(|e| e.to_string())?;
     Ok(found)
 }
 
@@ -112,18 +105,20 @@ async fn add_compose_dir(
     path: String,
     label: String,
 ) -> Result<(), String> {
-    let mut host = ctx.hosts.get(&host_id).ok_or("unknown host")?;
     let label = if label.is_empty() {
         path.rsplit('/').next().unwrap_or(&path).to_string()
     } else {
         label
     };
-    host.compose_dirs.push(ComposeDir {
-        id: path.clone(),
-        path,
-        label,
-    });
-    ctx.hosts.upsert(host).map_err(|e| e.to_string())
+    ctx.hosts
+        .edit_host(&host_id, |host| {
+            host.compose_dirs.push(ComposeDir {
+                id: path.clone(),
+                path,
+                label,
+            });
+        })
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -132,9 +127,11 @@ async fn remove_compose_dir(
     host_id: String,
     dir_id: String,
 ) -> Result<(), String> {
-    let mut host = ctx.hosts.get(&host_id).ok_or("unknown host")?;
-    host.compose_dirs.retain(|d| d.id != dir_id);
-    ctx.hosts.upsert(host).map_err(|e| e.to_string())
+    ctx.hosts
+        .edit_host(&host_id, |host| {
+            host.compose_dirs.retain(|dir| dir.id != dir_id);
+        })
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
