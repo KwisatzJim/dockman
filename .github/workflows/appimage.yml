@@ -1,0 +1,42 @@
+name: Build Linux AppImage
+on:
+  workflow_dispatch:
+  push:
+    tags: ['[0-9]*.[0-9]*.[0-9]*']
+permissions:
+  contents: read
+jobs:
+  appimage:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Install Tauri build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libxdo-dev libfuse2
+          rustup update stable --no-self-update
+          rustup default stable
+      - run: npm ci
+        working-directory: dockman-gui
+      - run: cargo test --workspace --locked
+      - name: Bundle and verify AppImage
+        working-directory: dockman-gui
+        env:
+          NO_STRIP: 'true'
+        run: |
+          npm run tauri build -- --bundles appimage -- --locked
+          image=(../target/release/bundle/appimage/*.AppImage)
+          test "${#image[@]}" -eq 1
+          "${image[0]}" --appimage-extract >/dev/null
+          test -x squashfs-root/AppRun
+          file squashfs-root/usr/bin/dockman* | grep x86-64
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: dockman-linux
+          path: target/release/bundle/appimage/*.AppImage
+          if-no-files-found: error

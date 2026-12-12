@@ -149,3 +149,7 @@ else may have drifted too.
   will show as "unknown" rather than a false positive/negative.
 - No confirmation dialog before Stop/Update — worth adding if a stray
   click on the wrong stack would be annoying.
+
+## Release builds
+
+For 0.2.0, download the Apple Silicon DMG or the x86-64 Linux AppImage from GitHub Releases. On Linux, mark the AppImage executable before launching it. The Build Linux AppImage workflow runs the workspace tests and extracts the bundle for inspection before saving it as a build artifact. Publishing the files is a separate step.
